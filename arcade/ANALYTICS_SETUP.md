@@ -1,6 +1,6 @@
 # Private portfolio audience measurement
 
-Status: prepared, not collecting. The public page-view badge is retired.
+Status: GA4 measurement ID `G-D8JSDNXRGZ` is configured. Confirm incoming data in the owner’s GA4 Realtime report. The public page-view badge is retired.
 
 ## Create a free GA4 property in your own Google account
 

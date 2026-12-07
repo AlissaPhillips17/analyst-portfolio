@@ -49,4 +49,4 @@ The Rush start screen includes **Learn dashboard repair**. It opens a single rep
 
 ## Private audience measurement
 
-The public Hits badge has been removed. GA4 collection is prepared but **disabled** until an owner-controlled measurement ID is added to `analytics-config.js`. No public statistics endpoint or dashboard is included. See [ANALYTICS_SETUP.md](ANALYTICS_SETUP.md).
+The public Hits badge has been removed. The owner-controlled GA4 measurement ID is configured in `analytics-config.js`. Confirm incoming events in the private GA4 Realtime report. No public statistics endpoint or dashboard is included. See [ANALYTICS_SETUP.md](ANALYTICS_SETUP.md).
