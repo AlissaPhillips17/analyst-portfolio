@@ -1,3 +1,2 @@
-// A GA4 measurement ID is public configuration, not a password or API secret.
-// Collection stays off until Alissa's own web stream is connected.
-window.PORTFOLIO_ANALYTICS = { measurementId: '' };
+// Public GA4 measurement ID. Reports remain private in Alissa's Google Analytics account.
+window.PORTFOLIO_ANALYTICS = { measurementId: 'G-D8JSDNXRGZ' };
