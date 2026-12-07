@@ -29,3 +29,13 @@ body.experiment{background:#f6f7fb;font-family:'Plus Jakarta Sans',sans-serif;--
 .results-grid{scroll-margin-top:24px}
 .stage-rail li.complete{color:#49699d;background:#e0e9f5}
 @media(max-width:650px){.variant-editor{min-height:0}.variant-editor .hypothesis{min-height:280px}.variant-hero{min-height:230px}.variant-hero h3{min-height:72px}}
+
+/* One shared title row, then two flush, equal-height columns. */
+.variant-editor{grid-template-rows:auto 1fr;gap:14px 24px;margin-top:24px}
+.variant-editor>.step-label{grid-column:1 / -1;margin:0;padding:0}
+.variant-editor>.variant-options,.variant-editor>.hypothesis{align-self:stretch;margin:0}
+.variant-editor>.variant-options{grid-column:1;grid-row:2}
+.variant-editor>.hypothesis{grid-column:2;grid-row:2}
+.tested-design .variant-editor{grid-template-rows:auto}
+.tested-design .variant-editor>.hypothesis{grid-column:1;grid-row:auto}
+@media(max-width:650px){.variant-editor>.variant-options,.variant-editor>.hypothesis{grid-column:1;grid-row:auto}}
