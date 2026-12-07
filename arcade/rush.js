@@ -18,7 +18,8 @@ const briefs={
  ]
 };
 const personas=[{name:'Maya',role:'Growth',avatar:'👩🏾‍💼'},{name:'Theo',role:'Product',avatar:'👨🏻‍💼'},{name:'Jordan',role:'Ecommerce',avatar:'🧑🏽‍💼'},{name:'Nia',role:'Design',avatar:'👩🏿‍💻'},{name:'Sam',role:'Marketing',avatar:'🧑🏻‍💼'},{name:'Priya',role:'Operations',avatar:'👩🏽‍💼'}];
-const typeInfo={dashboard:{emoji:'📊',name:'Dashboard studio'},analytics:{emoji:'🔧',name:'Tracking clinic'},feature:{emoji:'🚀',name:'Feature factory'}};
+const typeInfo={dashboard:{emoji:'📊',name:'Dashboard studio'},analytics:{emoji:'🔧',name:'Page fixes'},feature:{emoji:'🚀',name:'Feature studio'}};
+let tutorial=null,savedShift=null,animationId=null,lastHelpKey="";
 let state=RushEngine.create(),running=false,paused=false,practice=false,selectedId=null,taskId=null,lastTime=0,personaIndex=0,briefIndex=0,best={rush:0,cozy:0};
 try{const old=JSON.parse(localStorage.getItem('ali-rush-best-v1')||'{}');for(const mode of ['rush','cozy'])if(Number.isFinite(old[mode])&&old[mode]>=0)best[mode]=old[mode];}catch(e){}
 const $=id=>document.getElementById(id);
@@ -26,18 +27,19 @@ function say(message){$('status').textContent=message;}
 function newCustomer(type){type=type||['dashboard','analytics','feature'][Math.floor(Math.random()*3)];const person=personas[personaIndex++%personas.length];const brief=briefs[type][briefIndex++%briefs[type].length];return {...person,type,brief};}
 function mood(c){const ratio=c.patience/c.maxPatience;return {ratio,face:ratio>.6?'🙂':ratio>.3?'😐':'😠',label:ratio>.6?'Happy':ratio>.3?'Getting impatient':'About to leave',color:ratio>.6?'#78c0a0':ratio>.3?'#f1c45b':'#ec8768'};}
 function start(){
- practice=false;
+ if(animationId!==null)cancelAnimationFrame(animationId);
+ tutorial=null;savedShift=null;practice=false;clearGuide();document.body.classList.remove('task-open');
  const mode=document.querySelector('input[name="mode"]:checked').value;
  state=RushEngine.create(mode);running=true;paused=false;selectedId=null;taskId=null;personaIndex=Math.floor(Math.random()*personas.length);briefIndex=0;
  ['start-layer','end-layer','paused-layer','task-layer'].forEach(id=>$(id).hidden=true);
  $('queue').innerHTML='';$('pause').disabled=false;$('pause').textContent='Ⅱ Pause';
  ['dashboard','analytics','feature'].forEach(type=>RushEngine.add(state,newCustomer(type)));
- $('ali').style.left='50%';say('The queue is open! Pick a stakeholder, then the matching station.');lastTime=performance.now();render();requestAnimationFrame(frame);
+ $('ali').style.left='50%';say('The queue is open! Pick a stakeholder, then the matching station.');lastTime=performance.now();render();animationId=requestAnimationFrame(frame);
  const first=$('queue').querySelector('button');if(first)first.focus({preventScroll:true});
 }
-function frame(now){if(!running)return;const delta=(now-lastTime)/1000;lastTime=now;if(!paused&&!practice){const departed=RushEngine.tick(state,delta);for(const c of departed){if(selectedId===c.id)selectedId=null;if(taskId===c.id)closeTask(false);say(`${c.name} lost patience and left. Prioritize the shortest patience bar.`);}if(!state.ended){while(state.arrival<=0){const added=RushEngine.add(state,newCustomer());state.arrival+=state.config.arrival;if(!added)say('Queue full! A new stakeholder was turned away. Deliver a ready ticket.');}}render();if(state.ended){end();return;}}requestAnimationFrame(frame);}
+function frame(now){animationId=null;if(!running)return;const delta=(now-lastTime)/1000;lastTime=now;if(!paused&&!practice){const departed=RushEngine.tick(state,delta);for(const c of departed){if(selectedId===c.id)selectedId=null;if(taskId===c.id)closeTask(false);say(`${c.name} lost patience and left. Prioritize the shortest patience bar.`);}if(!state.ended){while(state.arrival<=0){const added=RushEngine.add(state,newCustomer());state.arrival+=state.config.arrival;if(!added)say('Queue full! A new stakeholder was turned away. Deliver a ready ticket.');}}render();if(state.ended){end();return;}}animationId=requestAnimationFrame(frame);}
 function render(){
- $('timer').textContent=`${Math.floor(Math.ceil(state.time)/60)}:${String(Math.ceil(state.time)%60).padStart(2,'0')}`;
+ $('timer').textContent=practice?'TUTORIAL':`${Math.floor(Math.ceil(state.time)/60)}:${String(Math.ceil(state.time)%60).padStart(2,'0')}`;
  $('timer').classList.toggle('urgent',state.time<16);$('score').textContent=state.score.toLocaleString();$('served').textContent=state.served;$('combo').textContent=state.combo?`${state.combo}×`:'—';$('queue-count').textContent=`${state.queue.length} / 5`;
  const queue=$('queue');queue.querySelector('.empty-queue')?.remove();
  queue.querySelectorAll('.customer').forEach(node=>{if(!state.queue.some(c=>String(c.id)===node.dataset.id))node.remove();});
@@ -51,23 +53,24 @@ function render(){
  if(!state.queue.length)queue.innerHTML='<div class="empty-queue">A clear desk! More stakeholders will arrive soon.</div>';
  document.querySelectorAll('.station').forEach(node=>{
   const type=node.dataset.station,job=state.jobs[type],ready=job?.remaining===0;
-  node.classList.toggle('busy',Boolean(job));node.classList.toggle('ready',Boolean(ready));
+  node.classList.toggle('busy',Boolean(job));node.classList.toggle('ready',Boolean(ready));node.classList.toggle('matching',Boolean(!job&&state.queue.some(c=>c.id===selectedId&&c.type===type&&!c.working)));
   const c=job?state.queue.find(c=>c.id===job.id):null;
-  node.querySelector('.station-status').textContent=job?ready?`✓ Deliver to ${c?.name||'stakeholder'}!`:`Building for ${c?.name||'stakeholder'}…`:'Route a matching ticket here';
+  node.querySelector('.station-status').textContent=job?ready?`✓ DELIVER NOW to ${c?.name||'stakeholder'}`:`Building for ${c?.name||'stakeholder'}…`:selectedId&&state.queue.some(c=>c.id===selectedId&&c.type===type&&!c.working)?'OPEN THIS WORKSPACE →':'Select a request above';
   node.querySelector('.job-meter>div').style.width=job?`${(1-job.remaining/job.total)*100}%`:'0%';
  });
- if(taskId!==null){const c=state.queue.find(c=>c.id===taskId);if(c)$('task-patience').textContent=practice?'Practice · no timer or patience loss':`${mood(c).label} · ${Math.ceil(c.patience)} seconds left`;}
+ if(taskId!==null){const c=state.queue.find(c=>c.id===taskId);if(c)$('task-patience').textContent=practice?'Walkthrough · clock paused':`${mood(c).label} · ${Math.ceil(c.patience)} seconds left`;}
+ refreshHelp();
 }
 function chooseCustomer(id){if(!running||paused)return;const c=state.queue.find(c=>c.id===id);if(!c)return;selectedId=id;if(c.working){const job=state.jobs[c.type];say(job.remaining===0?`${c.name}'s work is ready! Click the ${typeInfo[c.type].name} to deliver.`:`Ali is building for ${c.name}. Pick another ticket while it finishes.`);}else say(`${c.name} needs ${c.brief.request.toLowerCase()}. Choose the ${typeInfo[c.type].name}.`);render();}
-function station(type){if(!running||paused||taskId!==null)return;const job=state.jobs[type];if(job){if(job.remaining>0){say('This station is busy. You can solve a ticket at another station.');return;}const result=RushEngine.deliver(state,type);if(result){if(selectedId===result.customer.id)selectedId=null;say(`${result.customer.name} is delighted! +${result.points} points. Keep the good work moving.`);burst();render();}return;}
+function station(type){if(!running||paused||taskId!==null)return;const job=state.jobs[type];if(job){if(job.remaining>0){say('This station is busy. You can solve a ticket at another station.');return;}const result=RushEngine.deliver(state,type);if(result){if(selectedId===result.customer.id)selectedId=null;say(`${result.customer.name} is delighted! +${result.points} points. Keep the good work moving.`);burst();if(tutorial){tutorial.between=true;tutorial.complete=tutorial.lesson===1;}render();}return;}
  const c=state.queue.find(c=>c.id===selectedId);if(!c){say('Pick a stakeholder from the queue first.');return;}if(c.type!==type){say(`${c.name} needs ${c.brief.request.toLowerCase()}. Try the ${typeInfo[c.type].name}.`);return;}
  const percent={dashboard:17,analytics:50,feature:83}[type];$('ali').style.left=`${percent}%`;openTask(c);
 }
 function openTask(c){
  taskId=c.id;const brief=c.brief;
  if(!c.mini)c.mini={values:brief.kind==='price'?products.map((p,i)=>i===brief.badIndex?brief.badValue:p.price):[0,0,0],placed:false,wired:false,tested:false,editing:null,connecting:false,connectedSource:brief.wrongSource||null,pickedSource:null,cut:false};
- $('task-category').textContent=typeInfo[c.type].name.toUpperCase()+' · WORKSPACE';$('task-avatar').textContent=c.avatar;$('task-name').textContent=`${c.name} · ${c.role}`;$('task-title').textContent=brief.title;$('task-prompt').textContent=brief.prompt;$('task-evidence').innerHTML='';$('task-choices').innerHTML='';$('task-feedback').textContent='';$('task-layer').hidden=false;document.querySelector('.timer-chip').textContent=practice?'GUIDED PRACTICE':'THE CLOCK IS TICKING';
- drawMini(c);render();$('task-close').focus({preventScroll:true});
+ $('task-category').textContent=typeInfo[c.type].name.toUpperCase()+' · WORKSPACE';$('task-avatar').textContent=c.avatar;$('task-name').textContent=`${c.name} · ${c.role}`;$('task-title').textContent=brief.title;$('task-prompt').textContent=brief.prompt;$('task-evidence').innerHTML='';$('task-choices').innerHTML='';$('task-feedback').textContent='';$('task-layer').hidden=false;document.querySelector('.timer-chip').textContent=practice?'CLOCK PAUSED':'THE CLOCK IS TICKING';
+ drawMini(c);render();document.body.classList.add('task-open');$('task-layer').scrollTop=0;if(!tutorial)$('task-layer').scrollIntoView({block:'start',behavior:'instant'});$('task-close').focus({preventScroll:true});
 }
 function activeCustomer(){return running&&!paused?state.queue.find(c=>c.id===taskId):null;}
 function browserHead(label){return `<div class="mini-browser-head"><span class="browser-dots" aria-hidden="true">● ● ●</span><span>staging.sagittarius.studio / ${label}</span><span class="staging-pill">STAGING</span></div><div class="store-brand"><img src="bird.svg" alt="Secretary bird head emblem"><strong>SAGITTARIUS<span>STUDIO</span></strong><span>GOOD THINGS, WELL MADE.</span></div>`;}
@@ -78,9 +81,9 @@ function drawMini(c){
  html=`<div class="mini-browser">${browserHead('shop')}<div class="store-title">The everyday collection <small>Find the price that doesn't belong.</small></div><div class="product-grid">${products.map((p,i)=>`<button class="product-card" data-product="${i}" aria-label="Edit ${p.name} price, currently ${money(m.values[i])}"><span class="product-art" aria-hidden="true">${p.icon}</span><strong>${p.name}</strong><span class="product-price" id="price-${i}">${money(m.values[i])} <small>✎</small></span></button>`).join('')}</div><div class="catalog"><strong>SOURCE CATALOG</strong>${products.map(p=>`<span>${p.name}: <b>${money(p.price)}</b></span>`).join('')}</div><div id="price-editor" class="price-editor" ${m.editing===null?'hidden':''}></div></div><button class="deploy-button" id="push-mini">↑ Push to prod</button>`;
  }else if(b.kind==='repair'){
  const source=b.sources.find(x=>x.id===m.connectedSource),healthy=m.cut&&m.connectedSource===b.correctSource;
- html=`<div class="mini-browser">${browserHead('dashboard-repair')}<div class="repair-heading"><strong>REPAIR THE DATA CONNECTION</strong><span class="repair-state ${healthy?'healthy':''}">${healthy?'✓ SIGNAL RESTORED':source?'⚠ WRONG SIGNAL':'○ DISCONNECTED'}</span></div><div class="repair-steps"><span class="${m.cut?'done':''}">1. Click Cut connection</span><span class="${healthy?'done':''}">2. Connect the right source</span><span>3. Push to prod</span></div><div class="repair-canvas" id="repair-canvas"><svg class="repair-wires" aria-hidden="true"><path id="repair-wire"/></svg><div class="data-sources"><span class="source-heading">DATA SOURCES · CLICK OR DRAG</span>${b.sources.map(x=>`<button class="source-node ${m.connectedSource===x.id?'connected':''} ${m.pickedSource===x.id?'picked':''}" data-source="${x.id}" draggable="true"><span class="db-icon" aria-hidden="true">▤</span><span><strong>${x.name}</strong><small>Mon ${x.values[0]} · Tue ${x.values[1]} · Wed ${x.values[2]}</small></span><i aria-hidden="true">●</i></button>`).join('')}</div><div class="repaired-chart" id="chart-drop"><div class="chart-socket-row"><button id="chart-socket" class="chart-socket" aria-label="Connect the picked data source to this chart">●</button><strong>${b.label}</strong></div><div class="repair-chart-bars">${[0,1,2].map(i=>`<div><span>${source?source.values[i]:'—'}</span><i style="height:${source?source.values[i]/Math.max(...source.values)*82:3}px" class="${healthy?'recovered':''}"></i><small>${['Mon','Tue','Wed'][i]}</small></div>`).join('')}</div><div class="chart-source-label">${source?'SOURCE: '+source.name.toUpperCase():'WAITING FOR A DATA CONNECTION'}</div></div></div><div class="repair-controls"><button class="${!m.cut?'next-action':''}" id="cut-wire" ${m.connectedSource===null?'disabled':''}>${m.connectedSource===null?'✓ Connection cut':'✂ Cut connection'}</button><span id="repair-instruction" role="status">${!m.cut?'START HERE: click the Cut connection button on the left to remove the wrong wire.':healthy?'Connected correctly. Click Push dashboard to prod below.':m.pickedSource?'Now click the round socket beside the chart title.':'Next: click the source matching the chart title, then click the round chart socket. You can also drag it onto the chart.'}</span></div></div><button class="deploy-button" id="push-mini">↑ Push dashboard to prod</button>`;
+ html=`<div class="mini-browser">${browserHead('dashboard-repair')}<div class="repair-heading"><strong>REPAIR THE DATA CONNECTION</strong><span class="repair-state ${healthy?'healthy':''}">${healthy?'✓ SIGNAL RESTORED':source?'⚠ WRONG SIGNAL':'○ DISCONNECTED'}</span></div><div class="repair-steps"><span class="${m.cut?'done':''}">1. Disconnect</span><span class="${healthy?'done':''}">2. Select a source</span><span>3. Connect</span><span>4. Push to prod</span></div><div class="repair-canvas" id="repair-canvas"><svg class="repair-wires" aria-hidden="true"><path id="repair-wire"/></svg><div class="data-sources"><span class="source-heading">DATA SOURCES · CLICK OR DRAG</span>${b.sources.map(x=>`<button class="source-node ${m.connectedSource===x.id?'connected':''} ${m.pickedSource===x.id?'picked':''}" data-source="${x.id}" draggable="true"><span class="db-icon" aria-hidden="true">▤</span><span><strong>${x.name}</strong><small>Mon ${x.values[0]} · Tue ${x.values[1]} · Wed ${x.values[2]}</small></span><i aria-hidden="true">●</i></button>`).join('')}</div><div class="repaired-chart" id="chart-drop"><div class="chart-socket-row"><button id="chart-socket" class="chart-socket" aria-label="Connect the selected source to this chart"><span aria-hidden="true">●</span> <span id="socket-label">${m.connectedSource?'Connected':m.pickedSource?'Connect here':'Choose a source'}</span></button><strong>${b.label}</strong></div><div class="repair-chart-bars">${[0,1,2].map(i=>`<div><span>${source?source.values[i]:'—'}</span><i style="height:${source?source.values[i]/Math.max(...source.values)*82:3}px" class="${healthy?'recovered':''}"></i><small>${['Mon','Tue','Wed'][i]}</small></div>`).join('')}</div><div class="chart-source-label">${source?'SOURCE: '+source.name.toUpperCase():'WAITING FOR A DATA CONNECTION'}</div></div></div><div class="repair-controls"><button class="${!m.cut?'next-action':''}" id="cut-wire" ${m.connectedSource===null?'disabled':''}>${m.connectedSource===null?'✓ Disconnected':'Disconnect '+(source?.name||'source')}</button><span id="repair-instruction" role="status">${!m.cut?'Click Disconnect to remove the wrong source. Then choose a new source.':healthy?'Connected correctly. Click Push dashboard to prod below.':m.pickedSource?'Click Connect here on the chart to finish the connection.':'Select the source matching the chart title, then click Connect here on the chart. Dragging also works.'}</span></div></div><button class="deploy-button" id="push-mini">↑ Push dashboard to prod</button>`;
  }else{
- html=`<div class="mini-browser">${browserHead('feature-builder')}<div class="feature-builder"><div class="component-tray"><strong>COMPONENT TRAY</strong><button draggable="true" class="cta-piece" id="cta-piece">${b.cta} →</button><small>Drag to the dashed slot.<br>Or click the component, then the slot.</small></div><div class="cart-preview"><div class="cart-top"><span>YOUR BASKET</span><span>🛒</span></div><div class="basket-item"><span>👕</span><div>Everyday tee<small>1 item · $32.00</small></div></div><button class="cta-drop" id="cta-drop" ${m.placed?'hidden':''}>+ DROP BUTTON HERE</button><button class="built-cta" id="built-cta" ${m.placed?'':'hidden'}>${b.cta} →</button><div class="test-result" id="test-result">${m.tested?b.success:'Test the button after connecting it.'}</div><div id="feature-destination" ${m.tested?'':'hidden'}>${m.tested?featureDestination(b):''}</div></div></div><div class="wire-area" id="wire-area"><svg class="wire-svg" id="wire-svg" aria-hidden="true"><line id="wire-line" x1="0" y1="0" x2="0" y2="0"/></svg><button class="wire-node" id="source-port" aria-label="Start connection from button click" ${m.placed?'':'disabled'}>Button click <span>●</span></button><span class="wire-note">${m.wired?'CONNECTED ✓':'Drag the port → or click both ports'}</span><button class="wire-node" id="target-port" aria-label="Connect to ${b.endpoint}"><span>●</span> ${b.endpoint}</button></div></div><button class="deploy-button" id="push-mini">↑ Ship feature to prod</button>`;
+ html=`<div class="mini-browser">${browserHead('feature-builder')}<div class="feature-builder"><div class="component-tray"><strong>COMPONENT TRAY</strong><button draggable="true" class="cta-piece" id="cta-piece">${b.cta} →</button><small>Drag to the dashed slot.<br>Or click the component, then the slot.</small></div><div class="cart-preview"><div class="cart-top"><span>YOUR BASKET</span><span>🛒</span></div><div class="basket-item"><span>👕</span><div>Everyday tee<small>1 item · $32.00</small></div></div><button class="cta-drop" id="cta-drop" ${m.placed?'hidden':''}>+ DROP BUTTON HERE</button><button class="built-cta" id="built-cta" ${m.placed?'':'hidden'}>${b.cta} →</button><div class="test-result" id="test-result">${m.tested?b.success:'Test the button after connecting it.'}</div><div id="feature-destination" ${m.tested?'':'hidden'}>${m.tested?featureDestination(b):''}</div></div></div><div class="wire-area" id="wire-area"><svg class="wire-svg" id="wire-svg" aria-hidden="true"><line id="wire-line" x1="0" y1="0" x2="0" y2="0"/></svg><button class="wire-node" id="source-port" aria-label="Start connection from button click" ${m.placed?'':'disabled'}>Button click <span>●</span></button><span class="wire-note">${m.wired?'CONNECTED ✓':m.connecting?'Now click the destination →':'Click Button click first →'}</span><button class="wire-node" id="target-port" aria-label="Connect to ${b.endpoint}"><span>●</span> ${b.endpoint}</button></div><button id="disconnect-feature" class="disconnect-feature" ${m.wired?'':'hidden'}>Disconnect action</button></div><button class="deploy-button" id="push-mini">↑ Ship feature to prod</button>`;
  }
  $('task-choices').innerHTML=html;
  $('push-mini').addEventListener('click',pushMini);
@@ -99,12 +102,12 @@ function priceEditor(c){
 function setupRepair(c){
  const m=c.mini;
  document.querySelectorAll('[data-source]').forEach(node=>{node.disabled=!m.cut;});
- $('chart-socket').disabled=!m.cut;
+ $('chart-socket').disabled=!m.cut||!m.pickedSource||m.connectedSource!==null;
  $('cut-wire').addEventListener('click',()=>{if(!activeCustomer())return;m.connectedSource=null;m.cut=true;m.pickedSource=null;drawMini(c);$('task-feedback').textContent='Connection cut ✓ Now pick the source that matches the chart title.';document.querySelector('[data-source]')?.focus({preventScroll:true});});
- const connect=id=>{if(!activeCustomer()||!c.brief.sources.some(x=>x.id===id))return;if(!m.cut){$('task-feedback').textContent='Cut the existing bad connection first.';return;}m.connectedSource=id;m.pickedSource=null;drawMini(c);$('task-feedback').textContent=id===c.brief.correctSource?'Signal restored! The chart recovered. Push the fix to prod.':'Source connected. Check that the source matches the chart title before pushing.';};
+ const connect=id=>{if(!activeCustomer()||!c.brief.sources.some(x=>x.id===id))return;if(!m.cut||m.connectedSource!==null){$('task-feedback').textContent='Disconnect the existing source first.';return;}m.connectedSource=id;m.pickedSource=null;drawMini(c);$('task-feedback').textContent=id===c.brief.correctSource?'Signal restored! The chart recovered. Push the fix to prod.':'Source connected. Check that the source matches the chart title before pushing.';};
  document.querySelectorAll('[data-source]').forEach(node=>{
   node.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','source:'+node.dataset.source);e.dataTransfer.effectAllowed='link';});
-  node.addEventListener('click',()=>{if(!activeCustomer())return;m.pickedSource=node.dataset.source;document.querySelectorAll('[data-source]').forEach(n=>n.classList.toggle('picked',n.dataset.source===m.pickedSource));$('repair-instruction').textContent='Source selected. Click the highlighted round socket beside the chart title.';$('chart-socket').classList.add('next-action');$('task-feedback').textContent='Source picked up. Click the chart socket to connect it.';$('chart-socket').focus({preventScroll:true});});
+  node.addEventListener('click',()=>{if(!activeCustomer())return;if(m.connectedSource!==null){$('task-feedback').textContent='Disconnect the current source before choosing another.';return;}m.pickedSource=node.dataset.source;$('chart-socket').disabled=false;$('socket-label').textContent='Connect here';document.querySelectorAll('[data-source]').forEach(n=>n.classList.toggle('picked',n.dataset.source===m.pickedSource));$('repair-instruction').textContent='Source selected. Click the highlighted Connect here button on the chart.';$('chart-socket').classList.add('next-action');$('task-feedback').textContent='Source selected. Click Connect here to finish.';$('chart-socket').focus({preventScroll:true});});
  });
  $('chart-drop').addEventListener('dragover',e=>{e.preventDefault();$('chart-drop').classList.add('drop-active');});
  $('chart-drop').addEventListener('dragleave',()=> $('chart-drop').classList.remove('drop-active'));
@@ -117,35 +120,36 @@ window.addEventListener('resize',()=>{const c=activeCustomer();if(c?.brief.kind=
 function featureDestination(b){return `<div class="destination-panel"><strong>${b.endpoint.toUpperCase()}</strong><div class="destination-item"><span>👕</span><div>Everyday tee<small>${b.cta==='Save item'?'Added to your saved items':'1 item · $32.00 · ready to review'}</small></div></div><span class="destination-pass">✓ ${b.success}</span></div>`;}
 function setupFeature(c){
  const m=c.mini;
+ $('disconnect-feature').addEventListener('click',()=>{if(!activeCustomer())return;m.wired=false;m.tested=false;m.connecting=false;drawMini(c);$('task-feedback').textContent='Action disconnected. Select Button click, then its destination to reconnect.';});
  $('cta-piece').addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain','ali-cta'));
- $('cta-piece').addEventListener('click',()=>{m.carrying=true;$('cta-drop').classList.add('drop-active');$('task-feedback').textContent='Component picked up. Click the dashed slot to place it.';});
+ $('cta-piece').addEventListener('click',()=>{if(!activeCustomer())return;m.carrying=true;$('cta-drop').classList.add('drop-active');$('task-feedback').textContent='Component picked up. Click the dashed slot to place it.';});
  $('cta-drop').addEventListener('dragover',e=>{e.preventDefault();$('cta-drop').classList.add('drop-active');});
  $('cta-drop').addEventListener('dragleave',()=> $('cta-drop').classList.remove('drop-active'));
  const place=()=>{if(!activeCustomer())return;m.placed=true;drawMini(c);$('task-feedback').textContent='Button placed. Connect Button click to '+c.brief.endpoint+'.';$('source-port').focus({preventScroll:true});};
  $('cta-drop').addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')==='ali-cta')place();});
  $('cta-drop').addEventListener('click',()=>{if(m.carrying)place();else $('task-feedback').textContent='Pick up the button from the component tray first.';});
  const connect=()=>{if(!activeCustomer()||!m.placed)return;m.wired=true;m.connecting=false;drawMini(c);$('task-feedback').textContent='Click action connected. Test your actual button in the basket.';$('built-cta').focus({preventScroll:true});};
- $('source-port').addEventListener('click',()=>{if(!m.placed)return;m.connecting=true;$('target-port').classList.add('drop-active');$('task-feedback').textContent='Connection started. Click '+c.brief.endpoint+' to complete the wire.';});
+ $('source-port').addEventListener('click',()=>{if(!activeCustomer()||!m.placed||m.wired)return;m.connecting=true;$('target-port').classList.add('drop-active');$('task-feedback').textContent='Connection started. Click '+c.brief.endpoint+' to complete the wire.';});
  $('target-port').addEventListener('click',()=>{if(m.connecting)connect();else $('task-feedback').textContent='Start the wire at Button click first.';});
- $('source-port').addEventListener('pointerdown',e=>{if(!m.placed)return;m.connecting=true;wireDrag={customerId:c.id,active:true};e.preventDefault();drawWire(e.clientX,e.clientY);});
+ $('source-port').addEventListener('pointerdown',e=>{if(!activeCustomer()||!m.placed||m.wired)return;wireDrag={customerId:c.id,active:false,startX:e.clientX,startY:e.clientY};});
  $('built-cta').addEventListener('click',()=>{if(!activeCustomer())return;if(!m.wired){$('task-feedback').textContent='The button is on the page, but its click is not connected yet.';return;}m.tested=true;$('test-result').textContent=c.brief.success;$('test-result').classList.add('passed');$('feature-destination').innerHTML=featureDestination(c.brief);$('feature-destination').hidden=false;$('task-feedback').textContent='Interaction test passed. Your feature is ready to ship.';});
  if(m.wired)requestAnimationFrame(()=>drawWire());
 }
 let wireDrag=null;
 function drawWire(x,y){const area=$('wire-area'),line=$('wire-line');if(!area||!line)return;const r=area.getBoundingClientRect(),a=$('source-port').getBoundingClientRect(),b=$('target-port').getBoundingClientRect();const x1=a.right-r.left-12,y1=a.top-r.top+a.height/2,x2=x===undefined?b.left-r.left+12:x-r.left,y2=y===undefined?b.top-r.top+b.height/2:y-r.top;line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.style.display='block';}
-document.addEventListener('pointermove',e=>{if(wireDrag?.active)drawWire(e.clientX,e.clientY);});
-document.addEventListener('pointerup',e=>{if(!wireDrag?.active)return;wireDrag.active=false;const c=activeCustomer();if(!c||c.id!==wireDrag.customerId)return;const target=document.elementFromPoint(e.clientX,e.clientY);if(target?.closest('#target-port')){c.mini.wired=true;c.mini.connecting=false;drawMini(c);$('task-feedback').textContent='Wire connected. Click the button to test your feature.';}else{c.mini.connecting=true;$('task-feedback').textContent='Click the destination port to finish the connection.';}});
+document.addEventListener('pointermove',e=>{if(!wireDrag)return;const c=activeCustomer();if(!c)return;if(!wireDrag.active&&Math.hypot(e.clientX-wireDrag.startX,e.clientY-wireDrag.startY)>8){wireDrag.active=true;c.mini.connecting=true;}if(wireDrag.active){e.preventDefault();drawWire(e.clientX,e.clientY);}});
+document.addEventListener('pointerup',e=>{const drag=wireDrag;wireDrag=null;if(!drag?.active)return;const c=activeCustomer();if(!c||c.id!==drag.customerId)return;const target=document.elementFromPoint(e.clientX,e.clientY);if(target?.closest('#target-port')){c.mini.wired=true;c.mini.connecting=false;drawMini(c);$('task-feedback').textContent='Connected. Click the finished button in the preview to test it.';}else{c.mini.connecting=true;$('task-feedback').textContent='Select the destination to finish the connection.';}refreshHelp();});
 function pushMini(){
  const c=activeCustomer();if(!c)return;const b=c.brief,m=c.mini;
  if(b.kind==='price'&&m.editing!==null){$('task-feedback').textContent='Apply the price edit first, then push the page.';return;}
  const good=b.kind==='price'?MiniLogic.priceReady(m.values,products.map(p=>p.price)):b.kind==='repair'?MiniLogic.repairReady(m,b.correctSource):MiniLogic.featureReady(m);
- if(!good){if(practice){$('task-feedback').textContent='Not connected yet. Follow the highlighted step and try again. No penalty in practice.';return;}c.patience=Math.max(.1,c.patience-7);state.combo=0;$('task-feedback').textContent=b.kind==='price'?'Validation failed: the page still differs from the catalog. −7s patience.':b.kind==='repair'?'The chart is not connected to the requested data source yet. −7s patience. Cut the wrong wire, then reconnect it.':!m.placed?'Place the component before shipping. −7s patience.':!m.wired?'Wire the click action before shipping. −7s patience.':'Click your working button to test it before shipping. −7s patience.';render();return;}
- if(practice){running=false;practice=false;closeTask(false);$('start-layer').hidden=false;$('practice-result').textContent='Repair complete ✓ You cut the wire, reconnected the right data, and pushed to prod. Ready for a shift?';$('start').focus({preventScroll:true});return;}
+ if(!good){if(practice){$('task-feedback').textContent='Follow the highlighted action to complete this request. The walkthrough clock is paused.';return;}c.patience=Math.max(.1,c.patience-7);state.combo=0;$('task-feedback').textContent=b.kind==='price'?'Validation failed: the page still differs from the catalog. −7s patience.':b.kind==='repair'?'The chart is not connected to the requested data source yet. −7s patience. Cut the wrong wire, then reconnect it.':!m.placed?'Place the component before shipping. −7s patience.':!m.wired?'Wire the click action before shipping. −7s patience.':'Click your working button to test it before shipping. −7s patience.';render();return;}
  if(!RushEngine.startJob(state,c.id,c.type)){say('That station is busy. Try another ticket while it finishes.');closeTask();return;}
+ if(tutorial)state.jobs[c.type].remaining=0;
  say('Pushing to prod… '+b.reason+' Deliver the result when the station is ready.');closeTask();render();
 }
-function closeTask(focus=true){if(practice&&focus){practice=false;running=false;$('start-layer').hidden=false;}wireDrag=null;taskId=null;$('task-layer').hidden=true;if(focus){const node=$('queue').querySelector(`[data-id="${selectedId}"]`);node?.focus({preventScroll:true});}}
-function togglePause(force){if(!running)return;paused=typeof force==='boolean'?force:!paused;$('paused-layer').hidden=!paused;$('pause').textContent=paused?'▶ Resume':'Ⅱ Pause';lastTime=performance.now();if(paused)$('resume').focus({preventScroll:true});else $('pause').focus({preventScroll:true});}
+function closeTask(focus=true){wireDrag=null;taskId=null;$('task-layer').hidden=true;document.body.classList.remove('task-open');if(focus){const node=$('queue').querySelector(`[data-id="${selectedId}"]`);node?.focus({preventScroll:true});}refreshHelp();}
+function togglePause(force){if(!running||practice)return;paused=typeof force==='boolean'?force:!paused;$('paused-layer').hidden=!paused;$('pause').textContent=paused?'▶ Resume':'Ⅱ Pause';lastTime=performance.now();if(paused)$('resume').focus({preventScroll:true});else $('pause').focus({preventScroll:true});}
 function end(){running=false;closeTask(false);$('pause').disabled=true;$('end-layer').hidden=false;$('end-score').textContent=state.score.toLocaleString();$('end-served').textContent=state.served;$('end-lost').textContent=state.lost;const done=state.served;$('end-title').textContent=done>=10?'Stakeholder whisperer!':done>=5?'Ali kept things moving.':'Every analyst starts somewhere.';$('end-description').textContent=`${done} tickets delivered. ${state.queue.length} still in the queue at closing. ${state.lost?'Some stakeholders ran out of patience or found the queue full.':'No stakeholders left or were turned away.'} Try serving ready jobs before starting a fresh brief.`;
  $('end-breakdown').innerHTML=`<div class="end-breakdown"><span>📊 Dashboards: ${state.counts.dashboard}</span><span>🔧 Fixes: ${state.counts.analytics}</span><span>🚀 Features: ${state.counts.feature}</span></div>`;best[state.mode]=Math.max(best[state.mode]||0,state.score);try{localStorage.setItem('ali-rush-best-v1',JSON.stringify(best));}catch(e){}$('end-best').textContent=`Your best ${state.mode==='rush'?'rush':'cozy'} shift: ${best[state.mode].toLocaleString()} points. Saved in this browser.`;$('replay').focus({preventScroll:true});}
 function burst(){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<18;i++){const bit=document.createElement('i');bit.className='confetti-bit';bit.style.setProperty('--x',`${(Math.random()-.5)*430}px`);bit.style.setProperty('--y',`${(Math.random()-.7)*350}px`);bit.style.background=['#f8d361','#9474d3','#78c0a0','#ef875e'][i%4];$('confetti').append(bit);setTimeout(()=>bit.remove(),900);}}
@@ -164,13 +168,90 @@ document.addEventListener('keydown',event=>{
  if(event.key!=='Tab')return;
  const panel=['paused-layer','end-layer','start-layer','task-layer'].map($).find(node=>!node.hidden);
  if(!panel)return;
- const items=[...panel.querySelectorAll('button:not(:disabled),a[href],input:not([disabled])')];
+ const items=[...(tutorial?[...$('tutorial-coach').querySelectorAll('button:not(:disabled)')]:[]),...panel.querySelectorAll('button:not(:disabled),a[href],input:not([disabled]),summary')];
  const visible=items.filter(node=>node.getClientRects().length&&!node.closest('[hidden]'));
  const first=visible[0],last=visible[visible.length-1];
  if(!first)return;
- if(!panel.contains(document.activeElement)){event.preventDefault();(event.shiftKey?last:first).focus();}
+ if(!panel.contains(document.activeElement)&&!(tutorial&&$('tutorial-coach').contains(document.activeElement))){event.preventDefault();(event.shiftKey?last:first).focus();}
  else if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
 });
 
-$('practice').addEventListener('click',()=>{practice=true;state=RushEngine.create('cozy');running=true;paused=false;const c=newCustomer('dashboard');RushEngine.add(state,c);selectedId=state.queue[0].id;$('start-layer').hidden=true;$('pause').disabled=true;openTask(state.queue[0]);say('Guided practice: follow the highlighted action. The timer is off.');});
+
+function miniStep(c){
+ const m=c.mini,b=c.brief;
+ if(b.kind==='repair'){
+  if(m.connectedSource!==null&&m.connectedSource!==b.correctSource)return {key:'disconnect',n:1,total:4,target:'#cut-wire',title:'Disconnect the current source',text:'Click Disconnect '+b.sources.find(x=>x.id===m.connectedSource).name+'. This removes the existing wire.'};
+  if(!m.connectedSource&&!m.pickedSource)return {key:'pick-source',n:2,total:4,target:'[data-source="'+b.correctSource+'"]',title:'Select a data source',text:tutorial?'Click '+b.sources.find(x=>x.id===b.correctSource).name+'. Its name matches the chart title.':'Choose the source matching the chart title. Then connect it to the chart.'};
+  if(!m.connectedSource)return {key:'connect-source',n:3,total:4,target:'#chart-socket',title:'Complete the connection',text:'Click Connect here on the chart. Selecting a source alone does not connect it.'};
+  return {key:'publish-dashboard',n:4,total:4,target:'#push-mini',title:'Publish your dashboard fix',text:'The chart now uses the right source. Click Push dashboard to prod, then deliver it from the station.'};
+ }
+ if(b.kind==='feature'){
+  if(!m.placed)return {key:m.carrying?'place-component':'pick-component',n:1,total:4,target:m.carrying?'#cta-drop':'#cta-piece',title:m.carrying?'Place the button':'Pick up the button',text:m.carrying?'Click the dashed slot to place the component.':'Click '+b.cta+' in the component tray. Then click the dashed slot in the preview.'};
+  if(!m.wired)return {key:m.connecting?'connect-action':'start-action',n:2,total:4,target:m.connecting?'#target-port':'#source-port',title:m.connecting?'Connect the destination':'Select the click action',text:m.connecting?'Click '+b.endpoint+' to complete the wire.':'Click Button click, then click '+b.endpoint+'. You can also drag between the two controls.'};
+  if(!m.tested)return {key:'test-feature',n:3,total:4,target:'#built-cta',title:'Test the finished feature',text:'Click '+b.cta+' in the basket preview. Confirm that the expected screen opens.'};
+  return {key:'publish-feature',n:4,total:4,target:'#push-mini',title:'Ship the tested feature',text:'The interaction passed. Click Ship feature to prod, then deliver it from the station.'};
+ }
+ const good=MiniLogic.priceReady(m.values,products.map(p=>p.price));
+ return {key:m.editing!==null?'edit-price':good?'publish-page':'find-price',n:good?3:m.editing!==null?2:1,total:3,target:m.editing!==null?'#apply-price':good?'#push-mini':'[data-product="'+b.badIndex+'"]',title:good?'Publish the corrected page':m.editing!==null?'Apply the corrected price':'Inspect the product prices',text:good?'The page matches the catalog. Push it to prod, then deliver the fix.':m.editing!==null?'Set the price to match the source catalog and click Apply fix.':'Compare the storefront with the source catalog, then click the price you want to edit.'};
+}
+function clearGuide(){
+ document.querySelectorAll('.guide-target,.suggested-action').forEach(n=>{n.classList.remove('guide-target','suggested-action');n.removeAttribute('aria-describedby');});
+ if($('tutorial-coach'))$('tutorial-coach').hidden=true;
+ lastHelpKey='';document.body.classList.remove('tutorial-active');
+}
+function refreshHelp(){
+ if(!$('tutorial-coach'))return;
+ const active=taskId!==null?state.queue.find(c=>c.id===taskId):null;
+ if(active?.mini){const step=miniStep(active),ready=active.brief.kind==='price'?MiniLogic.priceReady(active.mini.values,products.map(p=>p.price))&&active.mini.editing===null:active.brief.kind==='repair'?MiniLogic.repairReady(active.mini,active.brief.correctSource):MiniLogic.featureReady(active.mini);$('push-mini').disabled=!ready;$('task-next').textContent='STEP '+step.n+' / '+step.total+' · '+step.title+'. '+step.text;$('task-next').hidden=Boolean(tutorial);}
+ const chosen=state.queue.find(c=>c.id===selectedId);
+ const readyStation=Object.entries(state.jobs).find(([type,job])=>job.remaining===0);
+ const next=readyStation?'Deliver the ready request: click the highlighted '+typeInfo[readyStation[0]].name+'.':active?'Complete the steps in this workspace.':chosen&&!chosen.working?'Open '+typeInfo[chosen.type].name+' below.':chosen?.working?'Your work is publishing. Watch for DELIVER NOW at its station.':'Pick a stakeholder request above, then open its matching workspace below.';
+ $('shift-next').textContent=tutorial?'Guided walkthrough · clock paused':('NEXT · '+next);
+ $('show-tutorial').hidden=Boolean(tutorial);$('pause').disabled=!running||practice;
+ document.querySelectorAll('.guide-target,.suggested-action').forEach(n=>{n.classList.remove('guide-target','suggested-action');n.removeAttribute('aria-describedby');});
+ if(!tutorial){$('tutorial-coach').hidden=true;document.body.classList.remove('tutorial-active');return;}
+ document.body.classList.add('tutorial-active');
+ const coach=$('tutorial-coach'),host=document.body;if(coach.parentNode!==host)host.append(coach);coach.hidden=false;
+ let step;
+ if(tutorial.between){step={key:tutorial.complete?'tour-complete':'lesson-complete',title:tutorial.complete?'You know the whole loop.':'Dashboard delivered ✓',text:tutorial.complete?'You selected requests, repaired connections, tested a feature, published, and delivered. Your timed shift starts only when you are ready.':'The stakeholder received your fix. Next, build a feature and learn how to connect, test, and undo a click action.'};$('tutorial-next').hidden=false;$('tutorial-next').textContent=tutorial.complete?(savedShift?'Resume my shift →':'Start my shift →'):'Next: build a feature →';}
+ else{
+  $('tutorial-next').hidden=true;const c=state.queue[0];
+  if(active){step=miniStep(active);}
+  else if(c?.working){step={key:'deliver',target:'[data-station="'+c.type+'"]',title:'Deliver the published work',text:'Click the station marked DELIVER NOW. Publishing is not the final step: this hands the result to your stakeholder.'};}
+  else if(selectedId!==c?.id){step={key:'pick-ticket',target:'.customer[data-id="'+c.id+'"]',title:'Pick the stakeholder request',text:'Click '+c.name+'’s request in the queue. A selected request gets a bright outline.'};}
+  else{step={key:'open-workspace',target:'[data-station="'+c.type+'"]',title:'Open the matching workspace',text:'Click '+typeInfo[c.type].name+' below. The matching station is highlighted.'};}
+ }
+ const prefix=tutorial.lesson===0?'Dashboard repair':'Feature building';const key=tutorial.lesson+':'+step.key;
+ $('tutorial-progress').textContent='WALKTHROUGH · '+(tutorial.lesson+1)+' / 2 · '+prefix;
+ const changed=key!==lastHelpKey;
+ if(changed){$('tutorial-title').textContent=step.title;$('tutorial-text').textContent=step.text;lastHelpKey=key;}
+ const target=step.target?document.querySelector(step.target):$('tutorial-next');
+ if(target){target.classList.add('guide-target');target.setAttribute('aria-describedby','tutorial-text');}
+ document.documentElement.style.setProperty('--guide-offset',Math.ceil(coach.getBoundingClientRect().height+35)+'px');
+ if(changed&&target)requestAnimationFrame(()=>{target.scrollIntoView({block:'center',behavior:'instant'});});
+}
+function addTutorialRequest(){
+ const type=tutorial.lesson===0?'dashboard':'feature';const person=personas[tutorial.lesson];RushEngine.add(state,{...person,type,brief:briefs[type][0]});selectedId=null;taskId=null;tutorial.between=false;tutorial.complete=false;lastHelpKey='';render();
+}
+function beginTutorial(){
+ if(tutorial)return;
+ if(animationId!==null)cancelAnimationFrame(animationId);animationId=null;
+ savedShift=running?{state,selectedId,taskId,paused}:null;
+ if(taskId!==null)closeTask(false);
+ state=RushEngine.create('cozy');running=true;paused=false;practice=true;tutorial={lesson:0,between:false,complete:false};
+ ['start-layer','end-layer','paused-layer','task-layer'].forEach(id=>$(id).hidden=true);$('queue').innerHTML='';$('pause').disabled=true;addTutorialRequest();say('Follow the highlighted controls. The walkthrough has no countdown.');
+ document.querySelector('.customer')?.scrollIntoView({block:'center',behavior:'instant'});
+}
+function exitTutorial(completed=false){
+ try{localStorage.setItem('ali-rush-tutorial-v2',completed?'complete':'skipped');}catch(e){}
+ const restore=savedShift;tutorial=null;practice=false;savedShift=null;clearGuide();
+ if(restore){state=restore.state;running=true;paused=false;selectedId=restore.selectedId;taskId=null;$('queue').innerHTML='';render();if(restore.taskId!==null){const c=state.queue.find(c=>c.id===restore.taskId);if(c)openTask(c);}lastTime=performance.now();animationId=requestAnimationFrame(frame);say('Back to your shift. The timer stayed paused during the walkthrough.');}
+ else start();
+}
+$('practice').addEventListener('click',beginTutorial);$('show-tutorial').addEventListener('click',beginTutorial);$('tutorial-skip').addEventListener('click',()=>exitTutorial(false));
+$('tutorial-next').addEventListener('click',()=>{if(!tutorial)return;if(tutorial.complete)exitTutorial(true);else{tutorial.lesson=1;addTutorialRequest();}});
+let helpPending=false;function scheduleHelp(){if(helpPending)return;helpPending=true;queueMicrotask(()=>{helpPending=false;refreshHelp();});}
+document.addEventListener('click',scheduleHelp);document.addEventListener('input',scheduleHelp);document.addEventListener('drop',scheduleHelp);
+document.querySelectorAll('input[name="mode"]').forEach(n=>n.addEventListener('change',()=>{$('pace-label').textContent=n.value==='cozy'?'Cozy shift':'The rush';}));
+try{if(localStorage.getItem('ali-rush-tutorial-v2')){$('start').textContent='Start my shift →';$('start-layer').classList.add('tutorial-seen');}}catch(e){}
