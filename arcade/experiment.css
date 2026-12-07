@@ -15,3 +15,17 @@ body.experiment{background:#f6f7fb;font-family:'Plus Jakarta Sans',sans-serif;--
 .tested-design .variant-editor{grid-template-columns:1fr}
 .tested-design .hypothesis{min-height:0}
 @media(max-width:650px){.variant-editor{grid-template-columns:1fr;gap:18px}.variant-editor .hypothesis{min-height:0;padding:20px}}
+
+/* Stable, aligned choice and rationale columns. */
+.variant-editor{align-items:stretch;margin-top:0;min-height:300px}
+.variant-options{display:flex}
+.variant-options .design-controls{display:grid;grid-template-rows:repeat(3,minmax(88px,1fr));width:100%}
+.variant-options .design-controls button{min-height:88px;align-content:center;margin:0;transform:none}
+.variant-editor .hypothesis{height:100%;min-height:300px}
+.build-stage>.step-label{margin:24px 0 14px}
+.variant-window{display:flex;flex-direction:column}
+.variant-hero{flex:1;min-height:230px}
+.variant-hero h3{min-height:64px;line-height:1.15}
+.results-grid{scroll-margin-top:24px}
+.stage-rail li.complete{color:#49699d;background:#e0e9f5}
+@media(max-width:650px){.variant-editor{min-height:0}.variant-editor .hypothesis{min-height:280px}.variant-hero{min-height:230px}.variant-hero h3{min-height:72px}}
