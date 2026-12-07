@@ -43,6 +43,10 @@ Both games work with clicks or keyboard controls and require no text input. They
 
 The Rush start screen includes **Learn dashboard repair**. It opens a single repair task without a timer, arrivals, scoring, or patience penalties. Completing it returns to pace selection. Normal repair tasks also provide a highlighted first action and instructions that change after each step.
 
-## Public page-view counter
+## Experimentation game
 
-The portfolio and three game pages share a small Hits badge in their footers, beginning December 6, 2026. This counts recorded badge loads across those pages, not unique visitors or historical traffic. Refreshes, browser caching, automated requests, and service availability can affect the number. The counter is hosted by hits.sh; the site itself remains on GitHub Pages. The badge sends no application data or customer data. If unavailable, a text fallback appears. See [Hits documentation](https://github.com/silentsoft/hits) and [privacy policy](https://hits.sh/privacy/).
+[Split Decision](https://alissaphillips17.github.io/analyst-portfolio/arcade/experiment.html) lets players build one-change digital product variants, collect a planned synthetic sample, inspect approximate 95% difference-in-proportions intervals, check a paid-activation non-inferiority margin, and control rollout. Counts are repeatable teaching fixtures, not live results or forecasts.
+
+## Private audience measurement
+
+The public Hits badge has been removed. GA4 collection is prepared but **disabled** until an owner-controlled measurement ID is added to `analytics-config.js`. No public statistics endpoint or dashboard is included. See [ANALYTICS_SETUP.md](ANALYTICS_SETUP.md).

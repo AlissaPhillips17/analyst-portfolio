@@ -63,3 +63,5 @@ The AI requirements demo uses deterministic validation and a simulated draft. It
 - [MarTech Madness](https://alissaphillips17.github.io/analyst-portfolio/arcade/martech.html): trace synthetic events through field mapping, consent controls, and deduplication.
 
 [Ali’s Analytics Rush](https://alissaphillips17.github.io/analyst-portfolio/arcade/) also includes a no-timer guided dashboard repair practice.
+
+- [Split Decision](https://alissaphillips17.github.io/analyst-portfolio/arcade/experiment.html): build digital product variants and make an A/B test rollout decision using uncertainty and downstream guardrails.
