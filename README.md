@@ -56,3 +56,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 The AI requirements demo uses deterministic validation and a simulated draft. It does not call a live language model.
+
+### More interactive work
+
+- [Feature Factory](https://alissaphillips17.github.io/analyst-portfolio/arcade/feature.html): build and test customer interactions, from a product brief through release.
+- [MarTech Madness](https://alissaphillips17.github.io/analyst-portfolio/arcade/martech.html): trace synthetic events through field mapping, consent controls, and deduplication.
+
+[Ali’s Analytics Rush](https://alissaphillips17.github.io/analyst-portfolio/arcade/) also includes a no-timer guided dashboard repair practice.
